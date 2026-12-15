@@ -12,11 +12,19 @@ cd /var/vcap/jobs/harden/files
 ###
 # AWS Ubuntu Mirrors
 #
+# The stock image ships with /etc/apt/sources.list pointing at the generic,
+# capacity-constrained archive.ubuntu.com / security.ubuntu.com mirrors. Once
+# we've installed the AWS region-specific mirror below, disable those stock
+# entries so apt only pulls from the AWS-provided mirror.
 ###
 
 cp etc/apt/sources.list.d/aws-ubuntu-mirrors.list /etc/apt/sources.list.d/aws-ubuntu-mirrors.list
 chmod 0644 /etc/apt/sources.list.d/aws-ubuntu-mirrors.list
 chown root:root /etc/apt/sources.list.d/aws-ubuntu-mirrors.list
+
+if [ -f /etc/apt/sources.list ]; then
+  sed -i 's/^deb /# deb /' /etc/apt/sources.list
+fi
 
 ###
 # /etc/modprobe.d Safe Defaults

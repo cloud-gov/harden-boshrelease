@@ -3,6 +3,29 @@ set -e
 
 echo "---> Starting hardening process"
 
+
+APT_RETRY_MAX_ATTEMPTS=5
+APT_RETRY_DELAY_SECONDS=30
+
+apt_retry() {
+  local attempt=1
+  local delay="$APT_RETRY_DELAY_SECONDS"
+  while true; do
+    if "$@"; then
+      return 0
+    fi
+    if [ "$attempt" -ge "$APT_RETRY_MAX_ATTEMPTS" ]; then
+      echo "---> '$*' failed after ${attempt} attempts against the AWS mirror; giving up" >&2
+      return 1
+    fi
+    echo "---> '$*' failed (attempt ${attempt}/${APT_RETRY_MAX_ATTEMPTS}); likely AWS mirror sync lag between its package index and pool, retrying in ${delay}s" >&2
+    sleep "$delay"
+    apt update || true
+    attempt=$((attempt + 1))
+    delay=$((delay * 2))
+  done
+}
+
 # cheap hack - nessus for some reason assumes it knows the absolute path
 # check first to make sure grep doesn't exist
 [[ -e /usr/bin/grep ]] || ln -s /bin/grep /usr/bin/grep
@@ -145,7 +168,7 @@ done
 ###
 
 apt update
-apt-get upgrade -y libpam-pwquality
+apt_retry apt-get upgrade -y libpam-pwquality
 
 cp etc/pam.d/common-password /etc/pam.d/common-password
 cp etc/pam.d/common-auth /etc/pam.d/common-auth
@@ -291,7 +314,7 @@ set -e
 ###
 # install tcpwrappers
 ###
-apt-get upgrade -y tcpd
+apt_retry apt-get upgrade -y tcpd
 
 ###
 # Ensure bootloader permissions are not overridden
